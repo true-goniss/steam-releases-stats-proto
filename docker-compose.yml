@@ -1,0 +1,65 @@
+# docker-compose.yml
+version: '3.8'
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: SteamReleaseTracker/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - ConnectionStrings__MongoDB=mongodb://mongodb:27017
+      - ConnectionStrings__ClickHouse=Host=clickhouse;Port=8123;Database=SteamAnalytics;Username=default;Password=
+      - SteamParser__BaseUrl=http://steam-parser:8081
+      - ASPNETCORE_ENVIRONMENT=Development
+    depends_on:
+      - mongodb
+      - clickhouse
+      - steam-parser
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  steam-parser:
+    build:
+      context: .
+      dockerfile: SteamParser/Dockerfile
+    ports:
+      - "8081:8081"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+    restart: unless-stopped
+
+  mongodb:
+    image: mongo:4.4.18
+    platform: linux/amd64
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_DATABASE=SteamReleases
+    volumes:
+      - mongodb_data:/data/db
+    restart: unless-stopped
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:23.8
+    platform: linux/amd64
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    environment:
+      - CLICKHOUSE_DB=SteamAnalytics
+      - CLICKHOUSE_USER=default
+      - CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+    restart: unless-stopped
+
+volumes:
+  mongodb_data:
+  clickhouse_data:
